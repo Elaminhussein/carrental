@@ -8,14 +8,10 @@ if (isset($_POST['signup'])) {
     $mobile = $_POST['mobileno'];
     $password = md5($_POST['password']);
 
-    // File names and temp paths
-    $profilePhoto = $_FILES['profilephoto']['name'];
-    $idPhoto = $_FILES['idphoto']['name'];
-    $licensePhoto = $_FILES['licensephoto']['name'];
-
-    $profileTmp = $_FILES['profilephoto']['tmp_name'];
-    $idTmp = $_FILES['idphoto']['tmp_name'];
-    $licenseTmp = $_FILES['licensephoto']['tmp_name'];
+    // Check if files were uploaded
+    $profilePhoto = isset($_FILES['profilephoto']) && $_FILES['profilephoto']['error'] == 0 ? $_FILES['profilephoto']['name'] : '';
+    $idPhoto = isset($_FILES['idphoto']) && $_FILES['idphoto']['error'] == 0 ? $_FILES['idphoto']['name'] : '';
+    $licensePhoto = isset($_FILES['licensephoto']) && $_FILES['licensephoto']['error'] == 0 ? $_FILES['licensephoto']['name'] : '';
 
     // File destination directory
     $targetDir = "uploads/";
@@ -23,38 +19,44 @@ if (isset($_POST['signup'])) {
         mkdir($targetDir, 0755, true); // Create directory if it doesn't exist
     }
 
-    // Generate unique names to avoid collisions
-    $profilePath = $targetDir . uniqid('profile_') . '_' . basename($profilePhoto);
-    $idPath = $targetDir . uniqid('id_') . '_' . basename($idPhoto);
-    $licensePath = $targetDir . uniqid('license_') . '_' . basename($licensePhoto);
+    $profilePath = '';
+    $idPath = '';
+    $licensePath = '';
 
-    // Move uploaded files to target directory
-    $uploadSuccess = move_uploaded_file($profileTmp, $profilePath) &&
-                     move_uploaded_file($idTmp, $idPath) &&
-                     move_uploaded_file($licenseTmp, $licensePath);
+    // Handle file uploads only if files were provided
+    if ($profilePhoto) {
+        $profilePath = $targetDir . uniqid('profile_') . '_' . basename($profilePhoto);
+        move_uploaded_file($_FILES['profilephoto']['tmp_name'], $profilePath);
+    }
 
-    if ($uploadSuccess) {
-        // Insert user with uploaded paths
-        $sql = "INSERT INTO tblusers (FullName, EmailId, ContactNo, Password, ProfilePhoto, IDPhoto, LicensePhoto) 
-                VALUES (:fname, :email, :mobile, :password, :profile, :idpic, :licensepic)";
-        $query = $dbh->prepare($sql);
-        $query->bindParam(':fname', $fname, PDO::PARAM_STR);
-        $query->bindParam(':email', $email, PDO::PARAM_STR);
-        $query->bindParam(':mobile', $mobile, PDO::PARAM_STR);
-        $query->bindParam(':password', $password, PDO::PARAM_STR);
-        $query->bindParam(':profile', $profilePath, PDO::PARAM_STR);
-        $query->bindParam(':idpic', $idPath, PDO::PARAM_STR);
-        $query->bindParam(':licensepic', $licensePath, PDO::PARAM_STR);
-        $query->execute();
+    if ($idPhoto) {
+        $idPath = $targetDir . uniqid('id_') . '_' . basename($idPhoto);
+        move_uploaded_file($_FILES['idphoto']['tmp_name'], $idPath);
+    }
 
-        $lastInsertId = $dbh->lastInsertId();
-        if ($lastInsertId) {
-            echo "<script>alert('Registration successful. You can now login.');</script>";
-        } else {
-            echo "<script>alert('Database error. Try again.');</script>";
-        }
+    if ($licensePhoto) {
+        $licensePath = $targetDir . uniqid('license_') . '_' . basename($licensePhoto);
+        move_uploaded_file($_FILES['licensephoto']['tmp_name'], $licensePath);
+    }
+
+    // Insert user with uploaded paths (can be empty strings if no files uploaded)
+    $sql = "INSERT INTO tblusers (FullName, EmailId, ContactNo, Password, ProfilePhoto, IDPhoto, LicensePhoto) 
+            VALUES (:fname, :email, :mobile, :password, :profile, :idpic, :licensepic)";
+    $query = $dbh->prepare($sql);
+    $query->bindParam(':fname', $fname, PDO::PARAM_STR);
+    $query->bindParam(':email', $email, PDO::PARAM_STR);
+    $query->bindParam(':mobile', $mobile, PDO::PARAM_STR);
+    $query->bindParam(':password', $password, PDO::PARAM_STR);
+    $query->bindParam(':profile', $profilePath, PDO::PARAM_STR);
+    $query->bindParam(':idpic', $idPath, PDO::PARAM_STR);
+    $query->bindParam(':licensepic', $licensePath, PDO::PARAM_STR);
+    $query->execute();
+
+    $lastInsertId = $dbh->lastInsertId();
+    if ($lastInsertId) {
+        echo "<script>alert('Registration successful. You can now login.');</script>";
     } else {
-        echo "<script>alert('File upload failed. Please try again.');</script>";
+        echo "<script>alert('Database error. Try again.');</script>";
     }
 }
 ?>
@@ -86,20 +88,20 @@ if (isset($_POST['signup'])) {
             <input type="password" class="form-control" name="password" placeholder="Password" required>
           </div>
 
-          <!-- File Uploads -->
+          <!-- File Uploads - Made optional -->
           <div class="form-group">
-            <label>Profile Photo</label>
-            <input type="file" name="profilephoto" class="form-control" accept="image/*" required>
+            <label>Profile Photo (Optional)</label>
+            <input type="file" name="profilephoto" class="form-control" accept="image/*">
           </div>
 
           <div class="form-group">
-            <label>ID Photo</label>
-            <input type="file" name="idphoto" class="form-control" accept="image/*" required>
+            <label>ID Photo (Optional)</label>
+            <input type="file" name="idphoto" class="form-control" accept="image/*">
           </div>
 
           <div class="form-group">
-            <label>Driver's License</label>
-            <input type="file" name="licensephoto" class="form-control" accept="image/*" required>
+            <label>Driver's License (Optional)</label>
+            <input type="file" name="licensephoto" class="form-control" accept="image/*">
           </div>
 
           <div class="form-group checkbox">
@@ -120,3 +122,19 @@ if (isset($_POST['signup'])) {
     </div>
   </div>
 </div>
+
+<script>
+function checkAvailability() {
+  $("#loaderIcon").show();
+  jQuery.ajax({
+    url: "check_availability.php",
+    data:'emailid='+$("#emailid").val(),
+    type: "POST",
+    success:function(data){
+      $("#user-availability-status").html(data);
+      $("#loaderIcon").hide();
+    },
+    error:function (){}
+  });
+}
+</script>

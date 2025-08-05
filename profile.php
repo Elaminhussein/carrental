@@ -16,14 +16,40 @@ if(strlen($_SESSION['login'])==0) {
     $country=$_POST['country'];
     $email=$_SESSION['login'];
 
-    // Read images as binary
-    $id_picture = file_get_contents($_FILES['id_picture']['tmp_name']);
-    $drivers_license = file_get_contents($_FILES['drivers_license_picture']['tmp_name']);
-    $passport_photo = file_get_contents($_FILES['passport_photo']['tmp_name']);
+    // Handle file uploads
+    $profilePath = '';
+    $idPath = '';
+    $licensePath = '';
 
-    $sql="UPDATE tblusers SET FullName=:name, ContactNo=:mobileno, dob=:dob, Address=:adress, City=:city, Country=:country,
-          id_picture=:id_picture, drivers_license_picture=:drivers_license, passport_photo=:passport_photo
-          WHERE EmailId=:email";
+    $targetDir = "uploads/";
+    if (!file_exists($targetDir)) {
+        mkdir($targetDir, 0755, true);
+    }
+
+    // Check if new files were uploaded
+    if (isset($_FILES['profilephoto']) && $_FILES['profilephoto']['error'] == 0) {
+        $profilePath = $targetDir . uniqid('profile_') . '_' . basename($_FILES['profilephoto']['name']);
+        move_uploaded_file($_FILES['profilephoto']['tmp_name'], $profilePath);
+    }
+
+    if (isset($_FILES['idphoto']) && $_FILES['idphoto']['error'] == 0) {
+        $idPath = $targetDir . uniqid('id_') . '_' . basename($_FILES['idphoto']['name']);
+        move_uploaded_file($_FILES['idphoto']['tmp_name'], $idPath);
+    }
+
+    if (isset($_FILES['licensephoto']) && $_FILES['licensephoto']['error'] == 0) {
+        $licensePath = $targetDir . uniqid('license_') . '_' . basename($_FILES['licensephoto']['name']);
+        move_uploaded_file($_FILES['licensephoto']['tmp_name'], $licensePath);
+    }
+
+    // Build SQL query dynamically based on what files were uploaded
+    $sql = "UPDATE tblusers SET FullName=:name, ContactNo=:mobileno, dob=:dob, Address=:adress, City=:city, Country=:country";
+    
+    if ($profilePath) $sql .= ", ProfilePhoto=:profilephoto";
+    if ($idPath) $sql .= ", IDPhoto=:idphoto";
+    if ($licensePath) $sql .= ", LicensePhoto=:licensephoto";
+    
+    $sql .= " WHERE EmailId=:email";
 
     $query = $dbh->prepare($sql);
     $query->bindParam(':name',$name,PDO::PARAM_STR);
@@ -33,9 +59,11 @@ if(strlen($_SESSION['login'])==0) {
     $query->bindParam(':city',$city,PDO::PARAM_STR);
     $query->bindParam(':country',$country,PDO::PARAM_STR);
     $query->bindParam(':email',$email,PDO::PARAM_STR);
-    $query->bindParam(':id_picture',$id_picture,PDO::PARAM_LOB);
-    $query->bindParam(':drivers_license',$drivers_license,PDO::PARAM_LOB);
-    $query->bindParam(':passport_photo',$passport_photo,PDO::PARAM_LOB);
+    
+    if ($profilePath) $query->bindParam(':profilephoto',$profilePath,PDO::PARAM_STR);
+    if ($idPath) $query->bindParam(':idphoto',$idPath,PDO::PARAM_STR);
+    if ($licensePath) $query->bindParam(':licensephoto',$licensePath,PDO::PARAM_STR);
+    
     $query->execute();
 
     $msg="Profile Updated Successfully";
@@ -82,7 +110,13 @@ if($query->rowCount() > 0) {
 <section class="user_profile inner_pages">
   <div class="container">
     <div class="user_profile_info gray-bg padding_4x4_40">
-      <div class="upload_user_logo"><img src="assets/images/dealer-logo.jpg" alt="image"></div>
+      <div class="upload_user_logo">
+        <?php if($result->ProfilePhoto): ?>
+          <img src="<?php echo htmlentities($result->ProfilePhoto); ?>" alt="Profile Photo" style="width:100px;height:100px;object-fit:cover;">
+        <?php else: ?>
+          <img src="assets/images/dealer-logo.jpg" alt="Default Image">
+        <?php endif; ?>
+      </div>
       <div class="dealer_info">
         <h5><?php echo htmlentities($result->FullName);?></h5>
         <p><?php echo htmlentities($result->Address);?><br>
@@ -131,18 +165,49 @@ if($query->rowCount() > 0) {
               <input class="form-control white_bg" name="city" value="<?php echo htmlentities($result->City);?>">
             </div>
 
-            <!-- Upload Fields -->
+            <!-- Current Photos Display -->
             <div class="form-group">
-              <label>Upload ID Picture</label>
-              <input class="form-control white_bg" type="file" name="id_picture" accept="image/*" required>
+              <label>Current Photos</label>
+              <div class="row">
+                <div class="col-md-4">
+                  <strong>Profile Photo:</strong><br>
+                  <?php if($result->ProfilePhoto): ?>
+                    <img src="<?php echo htmlentities($result->ProfilePhoto); ?>" style="width:80px;height:80px;object-fit:cover;" alt="Profile">
+                  <?php else: ?>
+                    <span>No photo uploaded</span>
+                  <?php endif; ?>
+                </div>
+                <div class="col-md-4">
+                  <strong>ID Photo:</strong><br>
+                  <?php if($result->IDPhoto): ?>
+                    <img src="<?php echo htmlentities($result->IDPhoto); ?>" style="width:80px;height:80px;object-fit:cover;" alt="ID">
+                  <?php else: ?>
+                    <span>No photo uploaded</span>
+                  <?php endif; ?>
+                </div>
+                <div class="col-md-4">
+                  <strong>License Photo:</strong><br>
+                  <?php if($result->LicensePhoto): ?>
+                    <img src="<?php echo htmlentities($result->LicensePhoto); ?>" style="width:80px;height:80px;object-fit:cover;" alt="License">
+                  <?php else: ?>
+                    <span>No photo uploaded</span>
+                  <?php endif; ?>
+                </div>
+              </div>
+            </div>
+
+            <!-- Upload New Photos -->
+            <div class="form-group">
+              <label>Upload New Profile Photo (Optional)</label>
+              <input class="form-control white_bg" type="file" name="profilephoto" accept="image/*">
             </div>
             <div class="form-group">
-              <label>Upload Driver's License</label>
-              <input class="form-control white_bg" type="file" name="drivers_license_picture" accept="image/*" required>
+              <label>Upload New ID Photo (Optional)</label>
+              <input class="form-control white_bg" type="file" name="idphoto" accept="image/*">
             </div>
             <div class="form-group">
-              <label>Upload Passport Photo</label>
-              <input class="form-control white_bg" type="file" name="passport_photo" accept="image/*" required>
+              <label>Upload New Driver's License (Optional)</label>
+              <input class="form-control white_bg" type="file" name="licensephoto" accept="image/*">
             </div>
 
             <div class="form-group">
